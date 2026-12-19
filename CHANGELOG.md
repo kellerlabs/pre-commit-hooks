@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.20](https://github.com/kellerlabs/pre-commit-hooks/compare/pre-commit-hooks-v0.3.19...pre-commit-hooks-v0.3.20) (2026-12-19)
+
+
+### 📦 Dependencies
+
+* update actions/create-github-app-token action to v3.5.0 ([#57](https://github.com/kellerlabs/pre-commit-hooks/issues/57)) ([2423091](https://github.com/kellerlabs/pre-commit-hooks/commit/2423091bf7b0541bd034c2afa348cea4e6ce4fe0))
+
 ## [0.3.19](https://github.com/kellerlabs/pre-commit-hooks/compare/pre-commit-hooks-v0.3.18...pre-commit-hooks-v0.3.19) (2026-11-30)
 
 
