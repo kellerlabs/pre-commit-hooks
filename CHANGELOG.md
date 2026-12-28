@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.21](https://github.com/kellerlabs/pre-commit-hooks/compare/pre-commit-hooks-v0.3.20...pre-commit-hooks-v0.3.21) (2026-12-26)
+
+
+### 📦 Dependencies
+
+* update pre-commit hook pycqa/pylint to v4.2.1 ([#59](https://github.com/kellerlabs/pre-commit-hooks/issues/59)) ([dbb5495](https://github.com/kellerlabs/pre-commit-hooks/commit/dbb54952d702b1326556c79c512085d98798cd39))
+
 ## [0.3.20](https://github.com/kellerlabs/pre-commit-hooks/compare/pre-commit-hooks-v0.3.19...pre-commit-hooks-v0.3.20) (2026-12-19)
 
 
