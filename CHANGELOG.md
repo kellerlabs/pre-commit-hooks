@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/kellerlabs/pre-commit-hooks/compare/pre-commit-hooks-v0.3.21...pre-commit-hooks-v0.4.0) (2026-12-29)
+
+
+### ✨ Features
+
+* **optimize-images:** strip metadata from WebP images ([#61](https://github.com/kellerlabs/pre-commit-hooks/issues/61)) ([7b09373](https://github.com/kellerlabs/pre-commit-hooks/commit/7b093734d0c62a2f72b8b28bc3f76dce00dbb603))
+
 ## [0.3.21](https://github.com/kellerlabs/pre-commit-hooks/compare/pre-commit-hooks-v0.3.20...pre-commit-hooks-v0.3.21) (2026-12-26)
 
 
