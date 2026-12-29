@@ -11,7 +11,7 @@ Two hooks for OpenSCAD-based 3D printing projects:
 | Hook | Description |
 |------|-------------|
 | `flatten-validate` | Runs `scadm flatten --all` and fails if flattened files have uncommitted changes |
-| `optimize-images` | Resizes oversized JPEGs/PNGs, compresses them, and strips metadata (privacy) |
+| `optimize-images` | Resizes oversized JPEGs/PNGs, compresses them, and strips metadata from JPEGs, PNGs and WebPs (privacy) |
 
 ## 🔧 Usage
 
@@ -44,7 +44,7 @@ Flattens OpenSCAD files via [scadm](https://pypi.org/project/scadm/) and validat
 
 ### `optimize-images`
 
-Resizes JPEGs and PNGs exceeding max width, compresses them, and strips metadata. EXIF data (including GPS coordinates) is removed from JPEGs; text metadata chunks are removed from PNGs.
+Resizes JPEGs and PNGs exceeding max width, compresses them, and strips metadata. EXIF data (including GPS coordinates) is removed from JPEGs; text metadata chunks are removed from PNGs. WebPs lose EXIF and XMP data (including GPS coordinates) but are neither resized nor recompressed. Only WebPs that rely on their EXIF orientation are rotated and saved again.
 
 ```yaml
 - id: optimize-images

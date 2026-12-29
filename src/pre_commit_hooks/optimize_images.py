@@ -1,18 +1,74 @@
-"""Pre-commit hook: resize and compress JPEG and PNG images."""
+"""Pre-commit hook: resize and compress JPEG and PNG images, strip metadata from JPEG, PNG and WebP images."""
 
 import argparse
 import shlex
+import struct
 import sys
+from pathlib import Path
 
 from PIL import Image, ImageOps
+
+_EXIF_ORIENTATION = 0x0112
+_VP8X_METADATA_FLAGS = 0x0C  # EXIF and XMP
+
+
+def _webp_chunks(data):
+    """Yield (tag, chunk) for each chunk of a WebP file, the chunk includes its header and padding."""
+    position = 12
+    while position + 8 <= len(data):
+        tag, size = struct.unpack_from("<4sI", data, position)
+        end = position + 8 + size + size % 2
+        yield tag, data[position:end]
+        position = end
+
+
+def _strip_webp(filepath, quality):
+    """Remove EXIF and XMP metadata from a WebP file.
+
+    Works on the file's chunks, so the image data stays as it is. Only images that depend on their EXIF orientation are
+    rotated and encoded again.
+
+    Args:
+        filepath: Path to the WebP file.
+        quality: Compression quality for rotated lossy images.
+
+    Returns:
+        True if the file was modified, False otherwise.
+
+    Raises:
+        ValueError: If an animated image relies on its EXIF orientation.
+    """
+    path = Path(filepath)
+    chunks = list(_webp_chunks(path.read_bytes()))
+    if not any(tag in (b"EXIF", b"XMP ") for tag, _ in chunks):
+        return False
+
+    with Image.open(path) as img:
+        if img.getexif().get(_EXIF_ORIENTATION, 1) != 1:
+            if getattr(img, "is_animated", False):
+                raise ValueError("animated WebP relies on its EXIF orientation, rotate its frames first")
+            rotated = ImageOps.exif_transpose(img)
+            lossless = any(tag == b"VP8L" for tag, _ in chunks)
+            icc_profile = img.info.get("icc_profile", b"")
+            rotated.save(path, "WEBP", quality=quality, lossless=lossless, icc_profile=icc_profile, exif=b"", xmp=b"")
+            return True
+
+    body = bytearray(b"WEBP")
+    for tag, chunk in chunks:
+        if tag == b"VP8X":
+            body += chunk[:8] + bytes([chunk[8] & ~_VP8X_METADATA_FLAGS]) + chunk[9:]
+        elif tag not in (b"EXIF", b"XMP "):
+            body += chunk
+    path.write_bytes(b"RIFF" + struct.pack("<I", len(body)) + body)
+    return True
 
 
 def _optimize_file(filepath, max_width, quality):
     """Resize, compress, and strip metadata from a single image file.
 
-    Supports JPEG and PNG formats. JPEGs are compressed with the given quality
+    Supports JPEG, PNG and WebP formats. JPEGs are compressed with the given quality
     and have EXIF data stripped. PNGs are saved with Pillow's optimize flag
-    and have text metadata stripped.
+    and have text metadata stripped. WebPs only have their metadata stripped.
 
     Args:
         filepath: Path to the image file.
@@ -23,10 +79,14 @@ def _optimize_file(filepath, max_width, quality):
         True if the file was modified, False otherwise.
     """
     with Image.open(filepath) as img:
-        img_format = img.format  # "JPEG" or "PNG"
-        if img_format not in ("JPEG", "PNG"):
+        img_format = img.format  # "JPEG", "PNG" or "WEBP"
+        if img_format not in ("JPEG", "PNG", "WEBP"):
             msg = f"Unsupported format '{img_format}' for {filepath}"
             raise ValueError(msg)
+    if img_format == "WEBP":
+        return _strip_webp(filepath, quality)
+
+    with Image.open(filepath) as img:
         has_png_text = img_format == "PNG" and bool(getattr(img, "text", None))
         img = ImageOps.exif_transpose(img)
         width, height = img.size
@@ -62,7 +122,7 @@ def _optimize_file(filepath, max_width, quality):
 
 def main():
     """Entry point for the optimize-images pre-commit hook."""
-    parser = argparse.ArgumentParser(description="Resize and compress images.")
+    parser = argparse.ArgumentParser(description="Resize and compress images, strip metadata.")
     parser.add_argument("filenames", nargs="*", help="Image files to check.")
     parser.add_argument(
         "--max-width",
@@ -91,7 +151,7 @@ def main():
     if modified:
         quoted = " ".join(shlex.quote(f) for f in modified)
         print("")
-        print("Images were resized/compressed by this hook:")
+        print("Images were resized, compressed or stripped of metadata by this hook:")
         print("")
         for f in modified:
             print(f"  {f}")

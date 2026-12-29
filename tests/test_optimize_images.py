@@ -2,7 +2,8 @@
 
 from unittest import mock
 
-from PIL import Image
+import pytest
+from PIL import Image, ImageCms
 from PIL.PngImagePlugin import PngInfo
 
 from pre_commit_hooks.optimize_images import main
@@ -261,3 +262,91 @@ class TestOptimizeImages:
             result = main()
 
         assert result == 1
+
+
+def _create_webp(path, size=(80, 40), lossless=False, orientation=1, xmp=b"", **save_args):
+    """Create a WebP file with GPS coordinates, the left half is red and the right half blue."""
+    img = Image.new("RGB", size, color="blue")
+    img.paste("red", (0, 0, size[0] // 2, size[1]))
+    exif = Image.Exif()
+    exif[0x0112] = orientation
+    exif.get_ifd(0x8825)[1] = "N"
+    img.save(str(path), "WEBP", lossless=lossless, exif=exif, xmp=xmp, **save_args)
+
+
+def _run(path):
+    """Run the hook on one file and return its exit code."""
+    with mock.patch("sys.argv", ["optimize-images", str(path)]):
+        return main()
+
+
+class TestWebp:
+    """Tests for stripping metadata from WebP images."""
+
+    @pytest.mark.parametrize("lossless", [True, False])
+    def test_metadata_stripped_pixels_untouched(self, tmp_path, lossless):
+        """GPS, XMP and their flags go, pixels and color profile stay."""
+        path = tmp_path / "photo.webp"
+        profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        _create_webp(path, lossless=lossless, xmp=b"<x:xmpmeta/>", icc_profile=profile)
+        with Image.open(path) as img:
+            assert img.getexif().get_ifd(0x8825)
+            before = img.tobytes()
+
+        assert _run(path) == 1
+
+        data = path.read_bytes()
+        assert b"EXIF" not in data and b"XMP " not in data
+        assert int.from_bytes(data[4:8], "little") == len(data) - 8
+        with Image.open(path) as img:
+            assert img.tobytes() == before
+            assert img.info["icc_profile"] == profile
+            assert not img.getexif()
+        assert _run(path) == 0
+
+    def test_clean_webp_untouched(self, tmp_path):
+        """A WebP without metadata isn't modified, whatever its size."""
+        path = tmp_path / "clean.webp"
+        Image.new("RGB", (3000, 20), color="red").save(str(path), "WEBP")
+        before = path.read_bytes()
+
+        assert _run(path) == 0
+        assert path.read_bytes() == before
+
+    @pytest.mark.parametrize("lossless", [True, False])
+    def test_orientation_applied(self, tmp_path, lossless):
+        """An image that relies on its orientation is rotated before that is stripped."""
+        path = tmp_path / "rotated.webp"
+        _create_webp(path, lossless=lossless, orientation=6)
+
+        assert _run(path) == 1
+
+        with Image.open(path) as img:
+            assert img.size == (40, 80)
+            assert not img.getexif()
+            red, _, blue = img.convert("RGB").getpixel((20, 5))
+            assert red > 200 and blue < 50
+        assert (b"VP8L" in path.read_bytes()) == lossless
+
+    def test_animation_kept(self, tmp_path):
+        """Animated images keep all frames."""
+        path = tmp_path / "animated.webp"
+        frames = [Image.new("RGB", (20, 20), color=color) for color in ("red", "green", "blue")]
+        _create_webp(path, size=(20, 20), save_all=True, append_images=frames)
+        with Image.open(path) as img:
+            count = img.n_frames
+
+        assert _run(path) == 1
+        with Image.open(path) as img:
+            assert img.n_frames == count > 1
+            assert not img.getexif()
+
+    def test_rotated_animation_rejected(self, tmp_path):
+        """An animation that relies on its orientation fails the hook and stays as it is."""
+        path = tmp_path / "rotated_animation.webp"
+        frames = [Image.new("RGB", (20, 20), color=color) for color in ("red", "green", "blue")]
+        _create_webp(path, size=(20, 20), orientation=6, save_all=True, append_images=frames)
+        before = path.read_bytes()
+
+        assert _run(path) == 1
+        assert path.read_bytes() == before
