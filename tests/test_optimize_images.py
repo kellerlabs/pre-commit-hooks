@@ -340,3 +340,13 @@ class TestWebp:
         with Image.open(path) as img:
             assert img.n_frames == count > 1
             assert not img.getexif()
+
+    def test_rotated_animation_rejected(self, tmp_path):
+        """An animation that relies on its orientation fails the hook and stays as it is."""
+        path = tmp_path / "rotated_animation.webp"
+        frames = [Image.new("RGB", (20, 20), color=color) for color in ("red", "green", "blue")]
+        _create_webp(path, size=(20, 20), orientation=6, save_all=True, append_images=frames)
+        before = path.read_bytes()
+
+        assert _run(path) == 1
+        assert path.read_bytes() == before

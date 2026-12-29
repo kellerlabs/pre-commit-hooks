@@ -34,6 +34,9 @@ def _strip_webp(filepath, quality):
 
     Returns:
         True if the file was modified, False otherwise.
+
+    Raises:
+        ValueError: If an animated image relies on its EXIF orientation.
     """
     path = Path(filepath)
     chunks = list(_webp_chunks(path.read_bytes()))
@@ -41,14 +44,16 @@ def _strip_webp(filepath, quality):
         return False
 
     with Image.open(path) as img:
-        if img.getexif().get(_EXIF_ORIENTATION, 1) != 1 and not getattr(img, "is_animated", False):
+        if img.getexif().get(_EXIF_ORIENTATION, 1) != 1:
+            if getattr(img, "is_animated", False):
+                raise ValueError("animated WebP relies on its EXIF orientation, rotate its frames first")
             rotated = ImageOps.exif_transpose(img)
             lossless = any(tag == b"VP8L" for tag, _ in chunks)
             icc_profile = img.info.get("icc_profile", b"")
             rotated.save(path, "WEBP", quality=quality, lossless=lossless, icc_profile=icc_profile, exif=b"", xmp=b"")
             return True
 
-    body = b"WEBP"
+    body = bytearray(b"WEBP")
     for tag, chunk in chunks:
         if tag == b"VP8X":
             body += chunk[:8] + bytes([chunk[8] & ~_VP8X_METADATA_FLAGS]) + chunk[9:]
