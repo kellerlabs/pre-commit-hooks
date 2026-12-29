@@ -11,6 +11,6 @@
   name: Optimize Images
   entry: optimize-images
   language: python
-  types_or: [jpeg, png]
-  description: Resize and compress JPEG and PNG images to reduce repository size.
+  types_or: [jpeg, png, webp]
+  description: Resize and compress JPEG and PNG images, strip metadata such as GPS coordinates from JPEG, PNG and WebP images.
   stages: [pre-commit, pre-merge-commit, pre-push, manual]

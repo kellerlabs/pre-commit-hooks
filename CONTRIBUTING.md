@@ -48,7 +48,7 @@ Automated via [release-please](https://github.com/googleapis/release-please):
 ```
 src/pre_commit_hooks/
   ├── flatten_validate.py   # scadm flatten + git validation
-  └── optimize_images.py    # JPEG resize/compress/EXIF strip
+  └── optimize_images.py    # image resize/compress/metadata strip
 tests/
   ├── test_flatten_validate.py
   └── test_optimize_images.py
